@@ -783,19 +783,21 @@ function scheduleOutboxDelivery(record) {
 }
 
 /**
- * Records still pending at startup. Without the forwarding marker the record
- * never reached c4-receive (it was queued), so Core cannot have it and it is
- * forwarded now. With the marker Core may already have stored it and has no
- * inbound idempotency key, so it is finished as failed and the user is told
- * it may not have arrived. Runs once, after the first authentication, so
- * notices can be sent.
+ * Records still pending at startup. A record queued by this version without
+ * the forwarding marker never reached c4-receive, so Core cannot have it and
+ * it is forwarded now. With the marker, or written by v0.4.0 (no `queued`
+ * mark: it may have been forwarded or have failed before), Core may already
+ * have stored it and has no inbound idempotency key, so it is finished as
+ * failed and the user is told it may not have arrived. Runs once, after the
+ * first authentication, so notices can be sent.
  */
 let startupRecoveryDone = false;
 async function recoverInterruptedDeliveries() {
   if (startupRecoveryDone) return;
   startupRecoveryDone = true;
   for (const record of messageDeliveryOutbox.pendingRecords()) {
-    if (!messageDeliveryOutbox.lookup(record.msgId)?.forwarding) {
+    const state = messageDeliveryOutbox.lookup(record.msgId);
+    if (state?.queued && !state.forwarding) {
       console.warn(`[wecom] Forwarding message ${record.msgId}, queued but not started before the restart`);
       void scheduleOutboxDelivery(record);
       continue;

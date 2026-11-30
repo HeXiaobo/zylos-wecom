@@ -135,8 +135,10 @@ execute token-backed CLI office operations only for the configured owner.
 ## Sending Messages
 
 ```bash
-# Via C4 bridge (standard path)
-node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "wecom" "<user_id>" "Hello!"
+# Via C4 bridge (standard path). Use the full endpoint: on a multi-session
+# Core a bare id is refused (see "Session Groups" below).
+node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "wecom" "<user_id>|type:p2p" "Hello!"
+node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "wecom" "<chat_id>|type:group" "Hello!"
 ```
 
 Direct send (bypasses C4 logging, for testing only):
@@ -299,8 +301,9 @@ name contains spaces, which truncates at the first space).
 
 With a zylos-core that supports multi-session, each inbound message carries a
 session group, so every private chat and every group gets its own
-conversation thread. Replies still go through the same `reply via` path;
-`scripts/send.js` and the endpoint format are unchanged.
+conversation thread. Replies still go through the same `reply via` path and
+the endpoint format is unchanged, but proactive sends through C4 must carry
+`type:` (see below).
 
 | Conversation | Endpoint | Session group | Example |
 |---|---|---|---|

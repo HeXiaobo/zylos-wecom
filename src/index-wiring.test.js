@@ -314,7 +314,7 @@ test('multi-session Core: groups per chat, rejections notify the user once, noth
   }
 });
 
-function pendingLine(msgId, { forwarding = false } = {}) {
+function pendingLine(msgId, { forwarding = false, queued = true } = {}) {
   const receivedAt = new Date().toISOString();
   const record = {
     msgId,
@@ -324,7 +324,7 @@ function pendingLine(msgId, { forwarding = false } = {}) {
     historyChatId: 'owner1',
     historyEntry: { msgId, text: msgId, timestamp: receivedAt }
   };
-  return { version: 1, state: 'pending', msgId, receivedAt, record, ...(forwarding ? { forwarding: true } : {}) };
+  return { version: 1, state: 'pending', ...(queued ? { queued: true } : {}), msgId, receivedAt, record, ...(forwarding ? { forwarding: true } : {}) };
 }
 
 test('restart: an interrupted forward is finished and the user told; a queued one is forwarded', { timeout: 30000 }, async (t) => {
@@ -349,6 +349,26 @@ test('restart: an interrupted forward is finished and the user told; a queued on
     assert.equal(last('m-started').reason, 'interrupted');
     assert.equal(last('m-queued').state, 'delivered');
     assert.equal(last('m-queued').outcome, undefined);
+  } catch (err) {
+    err.message += `\n--- index.js output ---\n${svc.state.output}`;
+    throw err;
+  }
+});
+
+test('upgrade from v0.4.0: an old pending record is finished as interrupted, never forwarded', { timeout: 30000 }, async (t) => {
+  const svc = await startMultiSessionService(t, {
+    journalLines: [pendingLine('m-old', { queued: false })]
+  });
+  try {
+    await waitFor(() => svc.responds.length >= 1, 10000, 'recovery notice');
+    await new Promise((r) => setTimeout(r, 500));
+
+    assert.deepEqual(svc.c4Calls().map((argv) => argValue(argv, '--endpoint')), [], 'v0.4.0 pending record is not forwarded');
+    const notices = svc.responds.map((f) => ({ cmd: f.cmd, chatid: f.body?.chatid, text: f.body?.markdown?.content }));
+    assert.deepEqual(notices, [{ cmd: 'aibot_send_msg', chatid: 'owner1', text: UNCERTAIN_REPLY }]);
+    const last = svc.journal().filter((e) => e.msgId === 'm-old').at(-1);
+    assert.equal(last.outcome, 'failed');
+    assert.equal(last.reason, 'interrupted');
   } catch (err) {
     err.message += `\n--- index.js output ---\n${svc.state.output}`;
     throw err;

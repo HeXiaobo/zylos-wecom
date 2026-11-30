@@ -71,6 +71,9 @@ test('marks forwarding before forwarding, so a restart can tell queued from star
   assert.deepEqual(restarted.pendingRecords().map((entry) => entry.msgId), ['queued', 'started']);
   assert.equal(restarted.lookup('queued').forwarding, undefined);
   assert.equal(restarted.lookup('started').forwarding, true);
+  // Written by this version: a restart can tell them from v0.4.0 pending events.
+  assert.equal(restarted.lookup('queued').queued, true);
+  assert.equal(restarted.lookup('started').queued, true);
 
   let markedBeforeForward;
   await outbox.deliver(outbox.lookup('queued').record, {

@@ -168,7 +168,11 @@ export function createMessageDeliveryOutbox({
 
       const receivedAt = record.receivedAt || new Date(now()).toISOString();
       const storedRecord = { ...record, msgId, receivedAt };
-      const event = { version: 1, state: 'pending', msgId, receivedAt, record: storedRecord };
+      // `queued` marks a pending event written by this version. A v0.4.0
+      // pending event has no such mark and may have been forwarded (or failed)
+      // already, so at startup only marked, not-yet-forwarding records are
+      // forwarded; unmarked ones are treated as interrupted.
+      const event = { version: 1, state: 'pending', queued: true, msgId, receivedAt, record: storedRecord };
       appendEvent(event);
       states.set(msgId, event);
       return { status: 'pending', record: storedRecord, retry: false };
