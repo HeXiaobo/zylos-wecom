@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+### Added
+- Session groups for multi-session Core: when the installed Core's
+  `c4-receive-options.json` lists `--session-group`, each private chat goes
+  to `dm-<userid>` and each group (quote and reply chains included) to
+  `group-<chatid>`, with every `@` in an id mapped to `:` (WeCom ids never
+  contain `:`, so the mapping is one-to-one; ids are never truncated or
+  hashed). An endpoint that cannot be mapped is not sent to the overall
+  group; the user is asked to try again later. On an older Core c4-receive
+  gets exactly the same arguments as before.
+- `scripts/session-group.js <endpoint>` prints the session group an endpoint
+  maps to.
+
+### Changed
+- Inbound delivery is now at most once per WeCom msgid, as Core's
+  c4-receive contract requires (it has no inbound idempotency key, so a
+  second forward stores a second message). There is no component timeout
+  any more; a call is retried only when c4-receive never started. A
+  message that was not stored gets a "please try again later" notice, and
+  one whose outcome is unknown gets a "may not have arrived" notice; it is
+  never forwarded again. A WeCom callback retry for a known msgid is a
+  duplicate in any state.
+- Deliveries no longer block each other: they run in order per
+  conversation and independently across conversations, and a 3-minute
+  watchdog stops waiting on a hung c4-receive (without killing or resending
+  it) and tells the user the message may not have arrived.
+- Restart no longer re-forwards: queued messages that never started are
+  forwarded, and ones whose c4-receive had started are finished as failed
+  with a notice. Pending records left by v0.4.0 are finished the same way,
+  and the journal stays readable by v0.4.0 after a rollback.
+- Proactive sends on a multi-session Core need the full
+  `<id>|type:p2p` / `<id>|type:group` endpoint; the SKILL.md examples use it.
+- c4-receive runs with the current Node binary and honours `ZYLOS_DIR`;
+  NUL bytes are removed from inbound content.
+
 ## [0.4.0] - 2026-11-04
 
 ### Added
