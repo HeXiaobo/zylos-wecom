@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-09
+
+### Changed
+
+- Release version metadata only; no runtime changes.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
